@@ -9,6 +9,8 @@ Historique : projet rédigé le 10 novembre 2026 (statut Proposé), révisé apr
 
 **Addendum adopté le 28 novembre 2026** (proposé le 26 novembre 2026 ; point 5 : « l'assembleur du Shell »). Des annotations de renvoi, proposées le 26 novembre 2026 et adoptées le 28 novembre 2026, signalent au point 8, au point 12, dans « Ce qui n'est pas tranché ici » et dans la classification ce que l'addendum d'ADR-R03 (réception et présentation), adopté le 28 novembre 2026, précise : le moment et la cardinalité de la réception post-progression, ainsi que la possibilité de présentations répétées. La forme de l'interface de franchissement demeure ouverte (ADR-000, point 3). Le texte adopté n'est pas modifié ; le statut « Adopté » demeure.
 
+**Annotation proposée le 2 janvier 2027** (renvoi) : les mentions qui, dans l'historique, le point 8, le point 12, « Ce qui n'est pas tranché ici » et la classification, déclarent ouverts la forme de franchissement de la représentation de frame ou le point 3 d'ADR-000 décrivent l'état antérieur. Voir l'addendum du 2 janvier 2027 d'ADR-000, point 3, et celui d'ADR-R03. Les autres points ouverts ne sont pas concernés. Le statut « Adopté » n'est pas modifié.
+
 Cette ADR ne modifie aucune ADR adoptée. Il instancie la délégation explicite d'ADR-S01 (« Ce qui n'est pas tranché ici » : choix entre boucle bloquante et boucle pilotée par callbacks de plateforme → ADR-S02). Il s'appuie sur `page-axes-shell-boucle-presentation.md` (non normative) pour le contexte des questions ouvertes, et sur le code de `verbum-shell` pour les comportements implémentés. Toute orientation de la page d'axes reprise ici est justifiée dans cette ADR ; aucune n'est reprise par autorité.
 
 ## Contexte

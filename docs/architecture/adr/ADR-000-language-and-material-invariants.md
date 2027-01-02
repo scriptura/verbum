@@ -7,6 +7,8 @@ Points ouverts connus, non bloquants pour l'adoption : la forme de l'interface d
 
 **Addendum adopté le 28 novembre 2026** (proposé le 26 novembre 2026 ; point 3) : il ne ferme aucun des points ouverts ci-dessus : il distingue seulement, dans la question, la production de la représentation de frame et sa récupération / son franchissement de la frontière. La forme de l'interface de franchissement et la relation entre `renderer.compose()` et la composition interne au modèle restent ouvertes ; une tension textuelle entre ADR-S01, point 3, et ADR-R02, point 3, est soumise à arbitrage. Le point relatif à Zig n'est pas concerné et reste ouvert. Les points ouverts énoncés ci-dessus demeurent, et le statut « Adopté » n'est pas modifié.
 
+**Addendum proposé le 2 janvier 2027** (point 3 ; arbitrages du 1er janvier 2027) : il ferme les deux points ouverts du point 3 : la relation entre `renderer.compose()` et la composition interne au modèle, et la forme de franchissement de la représentation de frame. Le point relatif à Zig reste ouvert. Le statut « Adopté » n'est pas modifié.
+
 ## Contexte
 Cette ADR est issue du draft `rust-vs-zig.md`. Elle est numérotée 000 parce qu'elle précède logiquement le corpus, mais elle a été rédigée après lui. Conformément au statut de `00-principes.md` (en cas de conflit apparent, c'est la nouvelle décision qui est reformulée), elle s'aligne sur les ADR existantes et n'en modifie aucune.
 
@@ -63,6 +65,14 @@ Cette ADR ne garantit pas le déterminisme de la simulation. Elle retire des sou
 > L'exigence du présent point sur les données qui franchissent la frontière (ni propriété partagée, ni référence à un type de la Plateforme) est inchangée. Le côté Backend de la frontière (réception et présentation) est traité par ADR-R03 (addendum du point 3, adopté le 28 novembre 2026), indépendamment de la question de la production.
 > **Hors addendum.** Il ne statue pas sur l'application de l'invariant d'allocation à la lecture d'une Ressource ni à la remise au Backend : ce sujet relève de la spécification du Backend.
 
+> **Addendum proposé (2 janvier 2027) — composition et franchissement de la représentation de frame.**
+> - **Production.** La composition appartient au modèle et à son exécution (ADR-S01, point 3, addendum du 2 janvier 2027 ; ADR-R02, point 3). La composition hors `world.execute()`, envisagée ci-dessus, n'a pas lieu.
+> - **Franchissement en sortie.** La représentation est lue comme Ressource après le retour de la progression (ADR-S02, point 4), puis remise synchroniquement au Backend par référence. Elle n'est pas retournée par l'exécution du tick ni transportée par le compte rendu de progression.
+> - **Lecture.** L'assemblage a ce droit de lecture pour la représentation de frame. Sa durée et la politique de réception sont fixées par ADR-R03 (addendum du 2 janvier 2027).
+> - **Frontière.** L'exigence sur les données qui franchissent la frontière (ni propriété partagée, ni référence à un type de la Plateforme) est inchangée. Elle porte sur la donnée franchissante, non sur le mécanisme par lequel l'assemblage accède au `World`, qui reste à l'implémentation.
+>
+> Les mentions « reste ouvert » portant sur ces deux points, dans le statut, les points 3 et 6, la classification et les addenda ou annotations du 28 novembre 2026 (ADR-000, R03, S02, S04), décrivent l'état antérieur ; sur ces deux points, le présent addendum prévaut. Aucune signature n'est fixée. Le côté entrée (Acquisition) n'est pas concerné.
+
 ### 4. Quelles garanties sont offertes au reste du moteur ?
 - **Allocation.**
   - *Invariant exigé* : aucune allocation dynamique pendant l'exécution de `world.execute()`.
@@ -102,7 +112,7 @@ Précisions sur cette instanciation :
 - L'organisation en crates et leur nommage.
 - Le layout concret des structures partagées (`#[repr(C)]` ou autre), la bibliothèque de cast (`bytemuck` ou autre), le versionnement du layout entre Forge et runtime.
 - L'interface et l'implémentation de la capacité d'exécution abstraite par laquelle la Plateforme fournit du parallélisme intra-système au noyau.
-- La forme exacte de l'interface de franchissement de `world.execute()` (cf. point 3) — *reste ouverte ; l'addendum du point 3 (adopté le 28 novembre 2026) se borne à distinguer production et franchissement*.
+- La forme exacte de l'interface de franchissement de `world.execute()` (cf. point 3) — *reste ouverte ; l'addendum du point 3 (adopté le 28 novembre 2026) se borne à distinguer production et franchissement*. *[Annotation proposée le 2 janvier 2027 : pour la représentation de frame, la forme est fixée par l'addendum du point 3 ; les signatures restent à l'implémentation.]*
 - Le mécanisme de spécialisation statique des Queries (monomorphisation ou génération de code) et l'outillage de vérification des contrats ADR-002/003.
 - La politique de résidence mémoire des fichiers mappés (un défaut de page peut allonger le temps de frame sans affecter le déterminisme logique).
 - Le lieu d'exécution de la génération procédurale : le corpus ne le fixe pas ; s'il s'agit d'un système atteignable depuis `world.execute()`, il est soumis à la garantie sans allocation.
@@ -125,8 +135,8 @@ Précisions sur cette instanciation :
 | `no_std` sans `alloc`, audit de dépendances, `pub(crate)`, traits scellés | Hors périmètre — implémentation |
 | `#[repr(C)]`, `extern "C"`, bibliothèque de cast, versionnement de layout | Hors périmètre — implémentation |
 | Interface de la capacité d'exécution, politique de résidence mémoire, lieu de la génération procédurale | Hors périmètre — implémentation |
-| Forme exacte de l'interface de franchissement de `world.execute()` | Hors périmètre — non fixée par le corpus ; **reste ouverte** (l'addendum adopté le 28 novembre 2026 distingue seulement la production de la représentation de frame de sa récupération et de son franchissement) |
-| Relation entre `renderer.compose()` (ADR-S01, point 3) et la composition interne au modèle (ADR-R02, point 3) | Reste ouvert — tension textuelle soumise à arbitrage ; non tranchée par l'addendum adopté le 28 novembre 2026 |
+| Forme exacte de l'interface de franchissement de `world.execute()` | Hors périmètre — non fixée par le corpus ; **reste ouverte** (l'addendum adopté le 28 novembre 2026 distingue seulement la production de la représentation de frame de sa récupération et de son franchissement) *Addendum proposé le 2 janvier 2027 : forme fixée pour la représentation de frame.* |
+| Relation entre `renderer.compose()` (ADR-S01, point 3) et la composition interne au modèle (ADR-R02, point 3) | Reste ouvert — tension textuelle soumise à arbitrage ; non tranchée par l'addendum adopté le 28 novembre 2026 *Addendum proposé le 2 janvier 2027 : fermé.* |
 | Déterminisme numérique des flottants | Hors périmètre — non traité |
 
 ## Bilan — test à cinq questions

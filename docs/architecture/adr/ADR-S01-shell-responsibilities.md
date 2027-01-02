@@ -3,6 +3,8 @@
 ## Statut
 Adopté. Date : 31 juillet 2026.
 
+**Addendum proposé le 2 janvier 2027** (points 1, 3 et 7 : composition de la représentation de frame ; arbitrage du 1er janvier 2027). Le texte adopté n'est pas modifié ; le statut « Adopté » demeure.
+
 ## Contexte
 ADR-R03 a établi que le Backend est une infrastructure de plateforme, hors du modèle architectural. Il manquait un acteur : celui qui possède `main()`, la boucle d'événements, l'horloge réelle, et qui invoque effectivement le `World`, le Renderer et le Backend. Cette ADR fixe les responsabilités du Shell, conformément à la grille de classification à trois strates (`02-concepts.md`) : le Shell appartient entièrement à la strate Plateforme, jamais au modèle architectural.
 
@@ -11,11 +13,21 @@ ADR-R03 a établi que le Backend est une infrastructure de plateforme, hors du m
 ### 1. Le Shell possède le cycle de vie du processus
 Pas seulement le point d'entrée (`main()`) : le Shell possède le démarrage, l'initialisation de la plateforme, la création des infrastructures (`World`, Renderer, Backend), la boucle principale, l'arrêt propre, et la libération des ressources. `main()` n'est qu'un détail de cette responsabilité plus large.
 
+> *[Annotation proposée le 2 janvier 2027 : pour « Renderer », voir l'addendum du point 3.]*
+
 ### 2. Le Shell traduit, il n'interprète jamais
 Le Shell reçoit des signaux bruts de l'OS ou du matériel (scancode clavier, position de souris, évènement fenêtre) et les transforme en données d'Acquisition standardisées (`01-runtime-ecs.md`, section 5), consommées ensuite par le `World`. Il ne qualifie jamais l'action au sens métier : il produit *« pression sur Espace »*, jamais *« saut »* ou *« attaque »* — cette interprétation reste entièrement du ressort des systèmes.
 
 ### 3. Le Shell orchestre les infrastructures, jamais les systèmes
 Le Shell invoque exclusivement des infrastructures entières comme des boîtes noires : `world.execute()`, `renderer.compose()`, `backend.present()`. Il n'a et n'aura jamais aucune visibilité sur les nœuds internes du graphe de dépendances construit par le modèle d'exécution (ADR-004) — il ne connaît ni les systèmes, ni les phases, ni les contrats, ni l'ordre interne à `World::execute()`. Ceci verrouille l'invariant déjà posé en ADR-004 : le modèle d'exécution est construit une fois, immuable, et n'est jamais influencé de l'extérieur.
+
+> **Addendum proposé (2 janvier 2027) — composition de la représentation de frame.**
+> `renderer.compose()` est une référence conceptuelle à la responsabilité de composition. Cette responsabilité appartient au modèle et à son exécution : un système unique compose l'unique représentation de frame (ADR-R02, point 3), dans la chaîne interne au modèle (ADR-R01, point 5).
+> - Le Shell atteint cette composition par l'exécution du `World` ; il ne réalise aucun second appel de composition.
+> - « Renderer » désigne une responsabilité architecturale et les éléments du modèle qui la réalisent. Aux points 1, 3 et 7 comme ailleurs dans cette ADR, ce terme n'exige aucun objet d'exécution indépendant à créer, posséder, assembler ou invoquer.
+> - Après l'exécution du `World`, aucune seconde composition n'a lieu.
+>
+> Le reste des points 1, 3 et 7 est inchangé.
 
 ### 4. Le Shell confine les dépendances de plateforme
 Toute dépendance à l'OS, au matériel, ou au temps réel — fenêtrage, threads, timers, sockets réseau, système de fichiers, signaux, GPU au sens pilote/driver — appartient exclusivement au Shell. Le `World` ne connaît que des données ; le Backend ne connaît que le GPU en tant que cible de présentation (ADR-R03) ; aucun des deux n'a de connaissance directe de ces dépendances de plateforme. Le Shell est le seul endroit du moteur où elles existent.
@@ -46,6 +58,8 @@ Ce principe ne protège pas spécifiquement le Shell — il protège l'itératio
 > Le Shell possède et assemble les infrastructures du moteur.
 
 Le Shell crée, détruit, choisit les implémentations concrètes, et établit les relations entre les infrastructures (`World`, Renderer, Backend, et tout domaine futur — Audio, Assets...). Le mécanisme concret de cette composition (constructeurs Rust, fonctions `build()`, assemblage statique, génération AOT...) est une décision d'implémentation — l'invariant n'est pas une méthode de composition particulière, encore moins un conteneur d'injection de dépendances, mais le fait que cette composition n'existe qu'à un seul endroit du moteur. Ni le `World`, ni le Renderer, ni aucune infrastructure ne choisit sa propre implémentation ou celle d'une autre : le Shell est le seul endroit du moteur où l'assemblage existe. Ceci rend triviale, par construction, la substitution d'implémentation (Backend Vulkan vs headless, Audio OpenAL vs null, etc.) sans qu'aucune autre partie du moteur n'en soit informée.
+
+> *[Annotation proposée le 2 janvier 2027 : pour « Renderer », voir l'addendum du point 3.]*
 
 ## Ce qui n'est pas tranché ici
 - La politique temporelle concrète (fréquence de tick, découplage tick/présentation, VSync, interpolation, gestion du retard) : ADR-S04.

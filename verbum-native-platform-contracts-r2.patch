@@ -1,0 +1,373 @@
+diff --git a/docs/architecture/README.md b/docs/architecture/README.md
+index 19ff6a2..f1d2ee4 100644
+--- a/docs/architecture/README.md
++++ b/docs/architecture/README.md
+@@ -38,6 +38,7 @@ Cette table rend visible que le corpus n'a pas été écrit d'un bloc : il a ét
+ 7. `adr/ADR-A01`, `ADR-SV01`, `ADR-N01`, `ADR-AU01`, `ADR-Sc01` — domaines périphériques (Assets, Sauvegarde, Réseau, Audio, Scripts), lisibles dans n'importe quel ordre entre eux, tous postérieurs au noyau et au Shell.
+ 8. `adr/ADR-000` — langage d'implémentation et vérification statique des invariants. Numérotée 000 parce qu'elle précède logiquement le corpus, mais rédigée après lui : elle s'appuie sur les ADR précédentes, d'où sa place en fin de parcours.
+ 9. `adr/ADR-W01` — répartition des responsabilités entre Engine, Extensions et Games (niveaux de composition du workspace, direction des dépendances). Postérieure à ADR-000, dont elle instancie le graphe de dépendances des crates.
++10. `specifications/native-platform.md` — contrats de la Plateforme native (adaptateur, Backend graphique, assemblage, progression). Proposée, soumise à validation.
+ 
+ ## Concepts fondamentaux
+ Résumés ici ; définition complète dans `02-concepts.md`.
+diff --git a/docs/architecture/adr/ADR-000-language-and-material-invariants.md b/docs/architecture/adr/ADR-000-language-and-material-invariants.md
+index 388c478..3c4aab8 100644
+--- a/docs/architecture/adr/ADR-000-language-and-material-invariants.md
++++ b/docs/architecture/adr/ADR-000-language-and-material-invariants.md
+@@ -7,6 +7,8 @@ Points ouverts connus, non bloquants pour l'adoption : la forme de l'interface d
+ 
+ **Addendum adopté le 28 novembre 2026** (proposé le 26 novembre 2026 ; point 3) : il ne ferme aucun des points ouverts ci-dessus : il distingue seulement, dans la question, la production de la représentation de frame et sa récupération / son franchissement de la frontière. La forme de l'interface de franchissement et la relation entre `renderer.compose()` et la composition interne au modèle restent ouvertes ; une tension textuelle entre ADR-S01, point 3, et ADR-R02, point 3, est soumise à arbitrage. Le point relatif à Zig n'est pas concerné et reste ouvert. Les points ouverts énoncés ci-dessus demeurent, et le statut « Adopté » n'est pas modifié.
+ 
++**Addendum proposé le 2 janvier 2027** (point 3 ; arbitrages du 1er janvier 2027) : il ferme les deux points ouverts du point 3 : la relation entre `renderer.compose()` et la composition interne au modèle, et la forme de franchissement de la représentation de frame. Le point relatif à Zig reste ouvert. Le statut « Adopté » n'est pas modifié.
++
+ ## Contexte
+ Cette ADR est issue du draft `rust-vs-zig.md`. Elle est numérotée 000 parce qu'elle précède logiquement le corpus, mais elle a été rédigée après lui. Conformément au statut de `00-principes.md` (en cas de conflit apparent, c'est la nouvelle décision qui est reformulée), elle s'aligne sur les ADR existantes et n'en modifie aucune.
+ 
+@@ -63,6 +65,14 @@ Cette ADR ne garantit pas le déterminisme de la simulation. Elle retire des sou
+ > L'exigence du présent point sur les données qui franchissent la frontière (ni propriété partagée, ni référence à un type de la Plateforme) est inchangée. Le côté Backend de la frontière (réception et présentation) est traité par ADR-R03 (addendum du point 3, adopté le 28 novembre 2026), indépendamment de la question de la production.
+ > **Hors addendum.** Il ne statue pas sur l'application de l'invariant d'allocation à la lecture d'une Ressource ni à la remise au Backend : ce sujet relève de la spécification du Backend.
+ 
++> **Addendum proposé (2 janvier 2027) — composition et franchissement de la représentation de frame.**
++> - **Production.** La composition appartient au modèle et à son exécution (ADR-S01, point 3, addendum du 2 janvier 2027 ; ADR-R02, point 3). La composition hors `world.execute()`, envisagée ci-dessus, n'a pas lieu.
++> - **Franchissement en sortie.** La représentation est lue comme Ressource après le retour de la progression (ADR-S02, point 4), puis remise synchroniquement au Backend par référence. Elle n'est pas retournée par l'exécution du tick ni transportée par le compte rendu de progression.
++> - **Lecture.** L'assemblage a ce droit de lecture pour la représentation de frame. Sa durée et la politique de réception sont fixées par ADR-R03 (addendum du 2 janvier 2027).
++> - **Frontière.** L'exigence sur les données qui franchissent la frontière (ni propriété partagée, ni référence à un type de la Plateforme) est inchangée. Elle porte sur la donnée franchissante, non sur le mécanisme par lequel l'assemblage accède au `World`, qui reste à l'implémentation.
++>
++> Les mentions « reste ouvert » portant sur ces deux points, dans le statut, les points 3 et 6, la classification et les addenda ou annotations du 28 novembre 2026 (ADR-000, R03, S02, S04), décrivent l'état antérieur ; sur ces deux points, le présent addendum prévaut. Aucune signature n'est fixée. Le côté entrée (Acquisition) n'est pas concerné.
++
+ ### 4. Quelles garanties sont offertes au reste du moteur ?
+ - **Allocation.**
+   - *Invariant exigé* : aucune allocation dynamique pendant l'exécution de `world.execute()`.
+@@ -102,7 +112,7 @@ Précisions sur cette instanciation :
+ - L'organisation en crates et leur nommage.
+ - Le layout concret des structures partagées (`#[repr(C)]` ou autre), la bibliothèque de cast (`bytemuck` ou autre), le versionnement du layout entre Forge et runtime.
+ - L'interface et l'implémentation de la capacité d'exécution abstraite par laquelle la Plateforme fournit du parallélisme intra-système au noyau.
+-- La forme exacte de l'interface de franchissement de `world.execute()` (cf. point 3) — *reste ouverte ; l'addendum du point 3 (adopté le 28 novembre 2026) se borne à distinguer production et franchissement*.
++- La forme exacte de l'interface de franchissement de `world.execute()` (cf. point 3) — *reste ouverte ; l'addendum du point 3 (adopté le 28 novembre 2026) se borne à distinguer production et franchissement*. *[Annotation proposée le 2 janvier 2027 : pour la représentation de frame, la forme est fixée par l'addendum du point 3 ; les signatures restent à l'implémentation.]*
+ - Le mécanisme de spécialisation statique des Queries (monomorphisation ou génération de code) et l'outillage de vérification des contrats ADR-002/003.
+ - La politique de résidence mémoire des fichiers mappés (un défaut de page peut allonger le temps de frame sans affecter le déterminisme logique).
+ - Le lieu d'exécution de la génération procédurale : le corpus ne le fixe pas ; s'il s'agit d'un système atteignable depuis `world.execute()`, il est soumis à la garantie sans allocation.
+@@ -125,8 +135,8 @@ Précisions sur cette instanciation :
+ | `no_std` sans `alloc`, audit de dépendances, `pub(crate)`, traits scellés | Hors périmètre — implémentation |
+ | `#[repr(C)]`, `extern "C"`, bibliothèque de cast, versionnement de layout | Hors périmètre — implémentation |
+ | Interface de la capacité d'exécution, politique de résidence mémoire, lieu de la génération procédurale | Hors périmètre — implémentation |
+-| Forme exacte de l'interface de franchissement de `world.execute()` | Hors périmètre — non fixée par le corpus ; **reste ouverte** (l'addendum adopté le 28 novembre 2026 distingue seulement la production de la représentation de frame de sa récupération et de son franchissement) |
+-| Relation entre `renderer.compose()` (ADR-S01, point 3) et la composition interne au modèle (ADR-R02, point 3) | Reste ouvert — tension textuelle soumise à arbitrage ; non tranchée par l'addendum adopté le 28 novembre 2026 |
++| Forme exacte de l'interface de franchissement de `world.execute()` | Hors périmètre — non fixée par le corpus ; **reste ouverte** (l'addendum adopté le 28 novembre 2026 distingue seulement la production de la représentation de frame de sa récupération et de son franchissement) *Addendum proposé le 2 janvier 2027 : forme fixée pour la représentation de frame.* |
++| Relation entre `renderer.compose()` (ADR-S01, point 3) et la composition interne au modèle (ADR-R02, point 3) | Reste ouvert — tension textuelle soumise à arbitrage ; non tranchée par l'addendum adopté le 28 novembre 2026 *Addendum proposé le 2 janvier 2027 : fermé.* |
+ | Déterminisme numérique des flottants | Hors périmètre — non traité |
+ 
+ ## Bilan — test à cinq questions
+diff --git a/docs/architecture/adr/ADR-R03-backend.md b/docs/architecture/adr/ADR-R03-backend.md
+index 143e352..f9d4b85 100644
+--- a/docs/architecture/adr/ADR-R03-backend.md
++++ b/docs/architecture/adr/ADR-R03-backend.md
+@@ -5,6 +5,8 @@ Adopté. Date : 31 juillet 2026.
+ 
+ **Addendum adopté le 28 novembre 2026** (proposé le 26 novembre 2026 ; point 3 : réception et présentation). Il ne se prononce ni sur la production de la représentation de frame, ni sur la relation entre ADR-S01 et ADR-R02, ni sur la forme de l'interface de franchissement d'ADR-000, point 3. Le statut « Adopté » n'est pas modifié.
+ 
++**Addendum proposé le 2 janvier 2027** (point 3 : lecture de la représentation de frame et réception selon l'issue de la progression ; arbitrages du 1er janvier 2027). Le statut « Adopté » n'est pas modifié.
++
+ ## Contexte
+ ADR-R01 et ADR-R02 ont établi que la représentation de frame est produite entièrement à l'intérieur du modèle ECS, par composition d'une Ressource transitoire, sans jamais nommer de backend, de GPU, ou d'API graphique. Cette ADR traite ce qui se passe une fois la représentation composée : comment elle traverse la frontière vers le backend, et ce qui, de l'autre côté de cette frontière, cesse d'exister.
+ 
+@@ -49,6 +51,39 @@ Contrairement à un système (ADR-003), le backend n'a pas d'interface déclarat
+ >
+ > Le présent addendum ne traite que le côté Backend de la frontière. Il ne se prononce ni sur la production de la représentation de frame, ni sur la relation entre ADR-S01, point 3, et ADR-R02, point 3, ni sur la forme de l'interface de franchissement (ADR-000, point 3, qui reste ouvert). Il ne fixe ni l'état du Backend avant sa première réception, ni la règle de publication lorsqu'une progression se termine par une erreur ou un arrêt, ni le mécanisme qui déclenche une présentation.
+ 
++> **Addendum proposé (2 janvier 2027) — lecture, durée de vie et réception.**
++>
++> **Franchissement.** Forme fixée par ADR-000, point 3 (addendum du 2 janvier 2027) : lecture de la Ressource après la progression, remise synchrone par référence. Le Backend met à jour son état retenu et ne conserve aucune référence vers le `World` ni vers la Ressource.
++>
++> **Durée de vie de la représentation de frame.** Elle reste une Ressource transitoire. Par contrat particulier, la représentation de la dernière itération achevée d'une progression reste lisible par l'assemblage après cette progression, jusqu'au retour de sa réception synchrone. Trois notions sont distinctes :
++> - la **résidence** de la valeur dans la Ressource du `World`, qui peut durer au-delà et ne garantit rien ;
++> - la **validité contractuelle** de la lecture externe, bornée ci-dessus ;
++> - la **durée de l'emprunt** en langage d'implémentation, incluse dans la précédente et close avant toute nouvelle itération.
++>
++> Lorsqu'aucune réception n'est due, ce contrat n'ouvre aucune fenêtre de lecture.
++>
++> **Compatibilité avec le régime général.** `02-concepts.md` et `01-runtime-ecs.md`, section 4, définissent la donnée transitoire comme organisant un calcul au sein d'une ou plusieurs phases, avec une durée de vie bornée. La représentation de frame est composée dans ces phases ; la lecture externe n'est ni une phase ni une écriture, suit l'Extraction et reste bornée. La présente règle précise la sortie de cette seule donnée sans modifier cette définition.
++>
++> Ce contrat ne vaut que pour la représentation de frame, donnée produite par l'Extraction pour l'extérieur du modèle (`01-runtime-ecs.md`, section 5). Il ne prolonge la durée de vie d'aucune autre donnée transitoire (`01-runtime-ecs.md`, section 4 ; ADR-005, point 4).
++>
++> **Réception.** L'orchestration qui appelle le Backend décide, sur le compte rendu de progression (ADR-S02, point 6) :
++>
++> | État de la progression | Itérations | Réception |
++> |---|---|---|
++> | en cours (`Running`) | 0 | non |
++> | en cours (`Running`) | > 0 | une fois |
++> | arrêt (`Stopped`) | 0 | non |
++> | arrêt (`Stopped`) | > 0 | une fois |
++> | échec (`Failed`) | quelconque | non |
++>
++> - Le Backend ne connaît pas l'état de progression et ne décide rien à partir de lui.
++> - Sur échec, la non-publication est uniforme et conservatrice. Elle n'affirme pas que la représentation est invalide : une erreur temporelle après des itérations achevées peut laisser une représentation valide. Le Backend conserve son dernier état reçu avec succès.
++> - Sur arrêt avec au moins une itération, la réception ne garantit pas que le nouvel état soit présenté avant la sortie de la boucle ou du processus.
++>
++> **Portée.** Cette règle s'applique au pilote événementiel. Le pilote bloquant actuel ne restitue pas le compte rendu à l'appelant ; son raccordement à une réception n'est pas défini.
++>
++> **Remplacements.** Sont remplacées, sur ces seuls points, les mentions de l'addendum du 28 novembre 2026 qui laissent ouvertes la forme de franchissement, la relation entre ADR-S01 et ADR-R02 et la règle sur arrêt ou erreur. L'état avant la première réception et le déclencheur de présentation restent ouverts.
++
+ ### 4. Aucune indépendance de plateforme n'est requise au niveau architectural
+ Le choix d'une bibliothèque de rendu concrète (wgpu, une autre API graphique, un backend headless pour les tests, etc.) ne concerne que ce qui se passe après la frontière — donc jamais le modèle ECS. Le remplacement d'un backend par un autre ne modifie ni la représentation de frame, ni sa composition, ni aucun invariant déjà posé en ADR-R01/R02 : c'est une décision d'implémentation entièrement contenue de l'autre côté de la frontière.
+ 
+@@ -72,6 +107,8 @@ Aucune information ne remonte du backend vers l'ECS pendant l'exécution d'une f
+ | Optimisations de composition/transmission (batching, atlas, instancing, tri GPU) | Hors périmètre — politiques d'implémentation |
+ | Réception (remise d'une nouvelle représentation ; « 0..1 » compte les réceptions ; localisée après la progression complète, hors de toute itération) distincte de la présentation (exécution de l'état retenu) | Clarification de portée (instanciation d'ADR-S01, point 5) — addendum adopté le 28 novembre 2026 |
+ | Présentation répétée d'un état déjà reçu, sans nouvelle réception | Possibilité, non obligation ; aucune politique de cadence — addendum adopté le 28 novembre 2026 |
++| Lecture de la représentation par l'assemblage jusqu'à la fin de sa réception ; aucune référence retenue par le Backend | Contrat particulier de cette seule donnée — addendum proposé le 2 janvier 2027 |
++| Réception une fois si `Running` ou `Stopped` avec au moins une itération ; aucune sans itération ni sur `Failed` | Règle d'orchestration — addendum proposé le 2 janvier 2027 |
+ 
+ ## Bilan de la trilogie Renderer
+ Avec ADR-R01 à ADR-R03, le Renderer est architecturalement clos :
+diff --git a/docs/architecture/adr/ADR-S01-shell-responsibilities.md b/docs/architecture/adr/ADR-S01-shell-responsibilities.md
+index c3138fe..1a929dc 100644
+--- a/docs/architecture/adr/ADR-S01-shell-responsibilities.md
++++ b/docs/architecture/adr/ADR-S01-shell-responsibilities.md
+@@ -3,6 +3,8 @@
+ ## Statut
+ Adopté. Date : 31 juillet 2026.
+ 
++**Addendum proposé le 2 janvier 2027** (points 1, 3 et 7 : composition de la représentation de frame ; arbitrage du 1er janvier 2027). Le texte adopté n'est pas modifié ; le statut « Adopté » demeure.
++
+ ## Contexte
+ ADR-R03 a établi que le Backend est une infrastructure de plateforme, hors du modèle architectural. Il manquait un acteur : celui qui possède `main()`, la boucle d'événements, l'horloge réelle, et qui invoque effectivement le `World`, le Renderer et le Backend. Cette ADR fixe les responsabilités du Shell, conformément à la grille de classification à trois strates (`02-concepts.md`) : le Shell appartient entièrement à la strate Plateforme, jamais au modèle architectural.
+ 
+@@ -11,12 +13,22 @@ ADR-R03 a établi que le Backend est une infrastructure de plateforme, hors du m
+ ### 1. Le Shell possède le cycle de vie du processus
+ Pas seulement le point d'entrée (`main()`) : le Shell possède le démarrage, l'initialisation de la plateforme, la création des infrastructures (`World`, Renderer, Backend), la boucle principale, l'arrêt propre, et la libération des ressources. `main()` n'est qu'un détail de cette responsabilité plus large.
+ 
++> *[Annotation proposée le 2 janvier 2027 : pour « Renderer », voir l'addendum du point 3.]*
++
+ ### 2. Le Shell traduit, il n'interprète jamais
+ Le Shell reçoit des signaux bruts de l'OS ou du matériel (scancode clavier, position de souris, évènement fenêtre) et les transforme en données d'Acquisition standardisées (`01-runtime-ecs.md`, section 5), consommées ensuite par le `World`. Il ne qualifie jamais l'action au sens métier : il produit *« pression sur Espace »*, jamais *« saut »* ou *« attaque »* — cette interprétation reste entièrement du ressort des systèmes.
+ 
+ ### 3. Le Shell orchestre les infrastructures, jamais les systèmes
+ Le Shell invoque exclusivement des infrastructures entières comme des boîtes noires : `world.execute()`, `renderer.compose()`, `backend.present()`. Il n'a et n'aura jamais aucune visibilité sur les nœuds internes du graphe de dépendances construit par le modèle d'exécution (ADR-004) — il ne connaît ni les systèmes, ni les phases, ni les contrats, ni l'ordre interne à `World::execute()`. Ceci verrouille l'invariant déjà posé en ADR-004 : le modèle d'exécution est construit une fois, immuable, et n'est jamais influencé de l'extérieur.
+ 
++> **Addendum proposé (2 janvier 2027) — composition de la représentation de frame.**
++> `renderer.compose()` est une référence conceptuelle à la responsabilité de composition. Cette responsabilité appartient au modèle et à son exécution : un système unique compose l'unique représentation de frame (ADR-R02, point 3), dans la chaîne interne au modèle (ADR-R01, point 5).
++> - Le Shell atteint cette composition par l'exécution du `World` ; il ne réalise aucun second appel de composition.
++> - « Renderer » désigne une responsabilité architecturale et les éléments du modèle qui la réalisent. Aux points 1, 3 et 7 comme ailleurs dans cette ADR, ce terme n'exige aucun objet d'exécution indépendant à créer, posséder, assembler ou invoquer.
++> - Après l'exécution du `World`, aucune seconde composition n'a lieu.
++>
++> Le reste des points 1, 3 et 7 est inchangé.
++
+ ### 4. Le Shell confine les dépendances de plateforme
+ Toute dépendance à l'OS, au matériel, ou au temps réel — fenêtrage, threads, timers, sockets réseau, système de fichiers, signaux, GPU au sens pilote/driver — appartient exclusivement au Shell. Le `World` ne connaît que des données ; le Backend ne connaît que le GPU en tant que cible de présentation (ADR-R03) ; aucun des deux n'a de connaissance directe de ces dépendances de plateforme. Le Shell est le seul endroit du moteur où elles existent.
+ 
+@@ -47,6 +59,8 @@ Ce principe ne protège pas spécifiquement le Shell — il protège l'itératio
+ 
+ Le Shell crée, détruit, choisit les implémentations concrètes, et établit les relations entre les infrastructures (`World`, Renderer, Backend, et tout domaine futur — Audio, Assets...). Le mécanisme concret de cette composition (constructeurs Rust, fonctions `build()`, assemblage statique, génération AOT...) est une décision d'implémentation — l'invariant n'est pas une méthode de composition particulière, encore moins un conteneur d'injection de dépendances, mais le fait que cette composition n'existe qu'à un seul endroit du moteur. Ni le `World`, ni le Renderer, ni aucune infrastructure ne choisit sa propre implémentation ou celle d'une autre : le Shell est le seul endroit du moteur où l'assemblage existe. Ceci rend triviale, par construction, la substitution d'implémentation (Backend Vulkan vs headless, Audio OpenAL vs null, etc.) sans qu'aucune autre partie du moteur n'en soit informée.
+ 
++> *[Annotation proposée le 2 janvier 2027 : pour « Renderer », voir l'addendum du point 3.]*
++
+ ## Ce qui n'est pas tranché ici
+ - La politique temporelle concrète (fréquence de tick, découplage tick/présentation, VSync, interpolation, gestion du retard) : ADR-S04.
+ - Le mécanisme concret de traduction des événements OS en données d'Acquisition (bibliothèque de fenêtrage, format des événements) : ADR-S03.
+diff --git a/docs/architecture/adr/ADR-S02-loop-pattern-and-shell-control.md b/docs/architecture/adr/ADR-S02-loop-pattern-and-shell-control.md
+index d4a3f2b..70b847b 100644
+--- a/docs/architecture/adr/ADR-S02-loop-pattern-and-shell-control.md
++++ b/docs/architecture/adr/ADR-S02-loop-pattern-and-shell-control.md
+@@ -9,6 +9,8 @@ Historique : projet rédigé le 10 novembre 2026 (statut Proposé), révisé apr
+ 
+ **Addendum adopté le 28 novembre 2026** (proposé le 26 novembre 2026 ; point 5 : « l'assembleur du Shell »). Des annotations de renvoi, proposées le 26 novembre 2026 et adoptées le 28 novembre 2026, signalent au point 8, au point 12, dans « Ce qui n'est pas tranché ici » et dans la classification ce que l'addendum d'ADR-R03 (réception et présentation), adopté le 28 novembre 2026, précise : le moment et la cardinalité de la réception post-progression, ainsi que la possibilité de présentations répétées. La forme de l'interface de franchissement demeure ouverte (ADR-000, point 3). Le texte adopté n'est pas modifié ; le statut « Adopté » demeure.
+ 
++**Annotation proposée le 2 janvier 2027** (renvoi) : les mentions qui, dans l'historique, le point 8, le point 12, « Ce qui n'est pas tranché ici » et la classification, déclarent ouverts la forme de franchissement de la représentation de frame ou le point 3 d'ADR-000 décrivent l'état antérieur. Voir l'addendum du 2 janvier 2027 d'ADR-000, point 3, et celui d'ADR-R03. Les autres points ouverts ne sont pas concernés. Le statut « Adopté » n'est pas modifié.
++
+ Cette ADR ne modifie aucune ADR adoptée. Il instancie la délégation explicite d'ADR-S01 (« Ce qui n'est pas tranché ici » : choix entre boucle bloquante et boucle pilotée par callbacks de plateforme → ADR-S02). Il s'appuie sur `page-axes-shell-boucle-presentation.md` (non normative) pour le contexte des questions ouvertes, et sur le code de `verbum-shell` pour les comportements implémentés. Toute orientation de la page d'axes reprise ici est justifiée dans cette ADR ; aucune n'est reprise par autorité.
+ 
+ ## Contexte
+diff --git a/docs/architecture/adr/ADR-S04-shell-s-temporal-policy.md b/docs/architecture/adr/ADR-S04-shell-s-temporal-policy.md
+index 0025276..1c6a9ca 100644
+--- a/docs/architecture/adr/ADR-S04-shell-s-temporal-policy.md
++++ b/docs/architecture/adr/ADR-S04-shell-s-temporal-policy.md
+@@ -9,6 +9,8 @@ Restent explicitement délégués : la transmission et la répétition du Frame
+ 
+ **Annotation adoptée le 28 novembre 2026** (proposée le 26 novembre 2026 ; renvois croisés : point 12, « Ce qui n'est pas tranché ici », classification) : l'addendum d'ADR-R03 (réception et présentation), adopté le 28 novembre 2026, précise le moment et la cardinalité de la réception post-progression de la représentation de frame, ainsi que la possibilité de présentations répétées ; la désignation de la dernière itération d'une progression est sans objet pour la réception du Frame. La forme de l'interface de franchissement vers le Backend demeure ouverte (ADR-000, point 3). Le cycle de vie du Backend, le cycle de vie de la plateforme et le moment d'application des commandes audio restent délégués. Le texte adopté n'est pas modifié ; le statut « Adopté » demeure.
+ 
++**Annotation proposée le 2 janvier 2027** (renvoi) : les mentions qui, dans le statut, le point 12, « Ce qui n'est pas tranché ici » et la classification, déclarent ouverts la forme de franchissement de la représentation de frame ou le point 3 d'ADR-000 décrivent l'état antérieur. Voir l'addendum du 2 janvier 2027 d'ADR-000, point 3, et celui d'ADR-R03. Les autres points ouverts ne sont pas concernés. Le statut « Adopté » n'est pas modifié.
++
+ ## Contexte
+ ADR-S01 fait du Shell le propriétaire des sources de temps réel (point 5) et renvoie la politique de traduction temps réel → temps logique à une future ADR-S04. ADR-S02 définit une progression non bloquante qui exécute 0..N itérations, rend compte du nombre d'itérations, du besoin de réveil et de l'état terminal, et précise que l'adaptateur ne fournit ni politique temporelle ni instant décisionnel. Elle laisse ouverts le quantum, le nombre d'itérations par progression et le traitement du retard. ADR-S03 pose le déterminisme pour une même séquence de lots publiés et renvoie à S04 ce qui concerne la répartition des événements entre lots.
+ 
+diff --git a/docs/architecture/specifications/native-platform.md b/docs/architecture/specifications/native-platform.md
+new file mode 100644
+index 0000000..dff8ede
+--- /dev/null
++++ b/docs/architecture/specifications/native-platform.md
+@@ -0,0 +1,174 @@
++# Spécification — Plateforme native
++
++## 0. Statut, portée, marqueurs
++
++**Proposée le 2 janvier 2027, soumise à validation.** Une fois validée, elle est normative pour la Plateforme native. Elle ne modifie aucune ADR : en cas de divergence, les documents fondateurs et les ADR adoptées priment.
++
++Elle est l'emplacement de référence de la séparation adaptateur / Backend (G1), de l'assemblage A′ et du déroulement d'une progression côté Plateforme. Elle **renvoie** aux ADR pour la composition de la représentation de frame, sa durée de vie, sa lecture et sa politique de réception, sans les redéfinir. Les renvois aux addenda du 2 janvier 2027 supposent leur adoption.
++
++Elle ne fixe ni signature, ni type concret, ni bibliothèque, ni nom de crate.
++
++| Marqueur | Sens |
++|---|---|
++| **[ADR]** | règle portée par une ADR ; renvoi |
++| **[Arb]** | arbitrage retenu, porté ici |
++| **[Csq]** | conséquence nécessaire d'une règle **[ADR]** ou **[Arb]** |
++| **[Prop]** | proposition d'implémentation, non normative |
++| **[Ouvert]** | non décidé (§ 8) |
++
++Arbitrages d'origine : G1 et A′ (25 novembre 2026, `notes/native-platform-architecture-investigation.md`) ; Q1 à Q4 (1er janvier 2027, `notes/frame-arbitration-file.md`). Ces notes restent non normatives.
++
++## 1. Vocabulaire
++
++| Terme | Définition |
++|---|---|
++| **Assemblage** | Code qui instancie et raccorde les éléments, une fois, avant la boucle. Une partie nomme les types du jeu et réside dans l'Application (ADR-S02, point 5 et addendum). |
++| **Adaptateur natif** | Partie de la Plateforme qui relie la bibliothèque de fenêtrage au Shell : il tient le rôle de pilote événementiel (ADR-S02, point 3). |
++| **Backend graphique** | Infrastructure qui reçoit la représentation de frame, la convertit en état retenu et présente cet état (ADR-R03). |
++| **Réception**, **présentation** | ADR-R03, point 3, addendum du 28 novembre 2026. |
++| **État retenu** | Données propres au Backend, issues de la dernière réception, suffisantes pour présenter sans accès au `World`. |
++| **Opération de remise** | Opération d'assemblage, fournie par l'Application, qui lit la `Frame` et la passe au Backend. |
++
++## 2. Responsabilités
++
++| Acteur | Responsabilités | Ne connaît pas |
++|---|---|---|
++| **Modèle ECS** | Produit les contributions et compose l'unique `Frame` (ADR-S01, point 3, addendum ; ADR-R02, point 3) **[ADR]** | Shell, adaptateur, Backend |
++| **Application** | Systèmes, contrats, capacités, paramètres de politique temporelle (q, K, M) ; construction de ce qui nomme les types du jeu, dont la fermeture d'infrastructure et l'opération de remise **[Arb]** | — |
++| **Adaptateur natif** (rôle Shell) | Assemblage de la Plateforme, événements natifs, demande de progression, attente, arrêt, décision de réception, appel de la présentation **[Arb]** | Types du jeu et du modèle ; intérieur d'une itération (ADR-S02, point 11) ; interprétation métier des signaux (ADR-S01, point 2) |
++| **Cœur du Shell** | Itération, progression, politique temporelle (ADR-S02, ADR-S04) **[ADR]** | Fenêtrage, graphique |
++| **Backend graphique** | Ressources graphiques, réception, état retenu, présentation **[Arb]** | Fenêtrage événementiel, Shell, `World`, Scheduler, `ProgressState` |
++
++## 3. Ownership et frontières
++
++### 3.1 G1 — adaptateur et Backend physiquement séparés **[Arb]**
++
++L'adaptateur natif et le Backend graphique sont deux unités de compilation distinctes.
++
++| Dépendance de production | Règle | Marqueur |
++|---|---|---|
++| Adaptateur → Shell, bibliothèque de fenêtrage, Backend | autorisée | **[Arb]** |
++| Backend → représentation de frame (`verbum-render`), API graphique | autorisée | **[Arb]** |
++| Backend → adaptateur, Shell, bibliothèque de fenêtrage, `ecs`, `schedule` | interdite | **[Arb]**, **[Csq]** d'ADR-R03, point 1 |
++| `verbum-render`, noyau → adaptateur ou Backend | interdite | **[ADR]** ADR-000, point 3 |
++
++Le moyen par lequel le Backend obtient une cible de présentation sans dépendre de la bibliothèque de fenêtrage est **[Ouvert]**. G1 n'implique ni trait générique de Backend, ni substituabilité du couple.
++
++### 3.2 A′ — assemblage **[Arb]**
++
++| Élément | Construit par | Possédé ensuite par |
++|---|---|---|
++| Systèmes, Scheduler, `World` | Application | accessibles à la fermeture d'infrastructure ; `World` aussi à l'opération de remise |
++| Fermeture d'infrastructure (itération) | Application | le `Progressor` |
++| Opération de remise | Application | l'adaptateur |
++| Valeurs de politique temporelle (q, K, M) | Application (provenance de q : ADR-S04, point 2) | le `Progressor`, via la politique |
++| Horloge, demande d'arrêt, boîte de réception, `Progressor` | adaptateur | l'adaptateur (`Progressor` : ADR-S02, point 10) |
++| Fenêtre (création, cycle de vie) | adaptateur | responsabilité de l'adaptateur |
++| Backend | adaptateur | l'adaptateur |
++| Ressources graphiques et état retenu | Backend | Backend |
++
++**Fenêtre.** Trois notions sont distinctes :
++
++| Notion | Contenu | Marqueur |
++|---|---|---|
++| Responsabilité | L'adaptateur crée la fenêtre et en gouverne le cycle de vie | **[Arb]** A′ |
++| Validité | La cible de présentation que le Backend utilise reste valide tant que sa surface existe | **[Csq]** |
++| Mécanisme | Transmission de la cible, partage ou non de la propriété (par exemple `Arc<Window>`) | **[Ouvert]** O-12 |
++
++La responsabilité de l'adaptateur n'impose ni propriété exclusive ni propriété partagée au sens du langage.
++
++*Provenance.* La note du 25 novembre attribue à l'adaptateur la construction et la possession de la fenêtre (§ 3.11). L'investigation révisée le 1er décembre (`notes/native-platform-investigation.md`, D3 et § 5.6) la tient pour ouverte et demande une confirmation. La confirmation ultérieure d'A′ selon l'arbitrage du 25 novembre est retenue ici comme réponse ; la validation de cette spécification la porte normativement.
++
++- Le Shell reste le point logique unique de composition de la Plateforme. Le code d'assemblage résidant dans l'Application n'en crée pas un second **[ADR]** (ADR-S01, point 7 ; ADR-S02, addendum).
++- La fermeture d'infrastructure et l'opération de remise accèdent au même `World`. Le mécanisme de partage appartient à l'assemblage et n'entre ni dans l'API du Shell, ni dans celle du Scheduler, ni dans le noyau **[Arb]**.
++- **[Prop]** `Rc<RefCell<World>>` sur un seul fil : faisabilité vérifiée sur les crates réels (`notes/frame-arbitration-file.md`, § 3, hors fenêtre et GPU). Il n'est pas un contrat.
++
++### 3.3 Données
++
++- Le Backend ne détient aucune référence vers le `World` ni vers la `Frame` après le retour de la réception **[ADR]** (ADR-R03, addendum du 2 janvier 2027).
++- Les données du modèle et l'état retenu sont disjoints : modifier ou détruire le premier n'affecte pas le second **[Csq]**.
++- Aucune donnée ne retourne du Backend vers le `World` (ADR-R03, point 5) **[ADR]**.
++
++## 4. Déroulement d'une progression
++
++Le chemin décrit est celui du pilote événementiel. `run_blocking` est hors périmètre (§ 8).
++
++1. L'adaptateur demande la progression après le traitement du lot courant de signaux, avant l'attente (ADR-S02, point 8) **[ADR]**.
++2. Le Shell exécute 0..K itérations ; chacune publie son lot, exécute le modèle et, dans celui-ci, compose la `Frame` (ADR-S02, point 2 ; ADR-S04, point 4) **[ADR]**.
++3. `progress()` rend `Progress` : itérations, réveil, état. Aucune `Frame` n'est transportée par `run_tick`, l'itération ou `Progress` **[ADR]** (ADR-000, point 3, addendum du 2 janvier 2027).
++4. L'adaptateur évalue la réception sur `state` et `iterations` selon **ADR-R03, addendum du 2 janvier 2027**, seule table de référence.
++5. Si la réception est due, il invoque une fois l'opération de remise : emprunt de lecture du `World`, lecture de la Ressource `Frame`, réception synchrone, fin de l'emprunt.
++6. L'adaptateur traite le réveil (ADR-S02, point 6) ou l'état terminal.
++
++L'ordre entre la demande de présentation (§ 5) et la programmation de l'attente n'est pas fixé.
++
++**Obligations d'assemblage**
++
++- Aucun emprunt du `World`, partagé ou exclusif, ne subsiste quand une itération peut s'exécuter **[Arb]**.
++- La remise n'est invoquée ni depuis un système, ni depuis la fermeture d'infrastructure, ni pendant une itération **[Csq]** (ADR-R03, addendum du 28 novembre 2026).
++- La remise ne retourne aucune donnée au modèle **[ADR]**.
++
++## 5. Réception et présentation
++
++- La réception actualise l'état retenu ; la présentation exécute cet état. Une présentation ne requiert ni réception, ni progression, ni accès au `World` **[Csq]** (ADR-R03, addenda).
++- Un même état retenu peut être présenté plusieurs fois, par exemple sur une demande de redessin de l'OS **[ADR]**. Aucune cadence n'en découle.
++- Une demande de redessin traitée avant la progression du même lot présente l'état antérieur (ADR-S02, point 8) **[ADR]**. Le déclencheur de présentation est **[Ouvert]**.
++- **[Prop]** Demander un redessin après chaque réception.
++
++## 6. Cycle de vie et états terminaux
++
++- La réception selon l'état est fixée par ADR-R03. Aucune réception sans itération.
++- Une demande d'arrêt de la Plateforme, dont la fermeture de la fenêtre, passe par le moyen fourni au Shell et est observée avant la coupure suivante (ADR-S02, point 7) **[ADR]**. Sa latence dépend de l'échéancier : une progression où rien n'est dû ne consulte pas la demande.
++- Sur `Stopped` avec `iterations > 0`, la réception due a lieu **avant** que l'adaptateur mette fin à la boucle de plateforme **[Csq]**. Elle ne garantit aucune présentation avant l'arrêt **[ADR]**.
++- Sur `Failed`, aucune réception. La cause se retire une fois du `Progressor` ; sa propagation est **[Ouvert]**. Le Backend conserve son dernier état reçu avec succès, s'il en existe un ; le présenter encore avant la sortie est **[Ouvert]**.
++- Après un état terminal, toute progression rend zéro itération (ADR-S02, point 4) : aucune nouvelle réception **[Csq]**.
++
++## 7. Invariants de coût et frontières technologiques
++
++### 7.1 Mémoire et CPU
++
++Modèle de coût structurel, déduit des types et des contrats ; aucune mesure.
++
++- La remise passe une référence : aucune copie de `Frame<CAP>` (environ `20 × CAP + 8` octets) n'est requise pour franchir la frontière **[Csq]**.
++- Au plus une réception, donc au plus une conversion vers l'état retenu, par progression **[ADR]**.
++- Le code Verbum de la remise, de la réception et de la présentation appartient au chemin chaud (*hot path* : code répété à chaque frame) : aucune allocation, par contrat et revue (ADR-000, points 1 et 3) **[Csq]**. La capacité de l'état retenu est fixée avant la boucle et suffit à toute `Frame<CAP>` valide.
++- Le périmètre des allocations internes de l'API graphique est **[Ouvert]**.
++
++### 7.2 Indépendance technologique
++
++- Les règles de cette spécification ne nomment aucun type d'une bibliothèque de fenêtrage ou graphique. Le choix des bibliothèques est une décision d'implémentation (ADR-R03, point 4) ; `notes/technology-selection-note.md` le documente sans valeur normative.
++- Les points d'accroche, la conversion des échéances, la création de surface et l'initialisation asynchrone sont des mécanismes d'implémentation. Ils respectent les §§ 2 à 7.1.
++
++### 7.3 Vérifications attendues d'une implémentation
++
++| Propriété | Moyen |
++|---|---|
++| Aucune réception sans itération ; au plus une par progression ; aucune sur `Failed` | test sans fenêtre, horloge substituée |
++| Réception due sur `Stopped` avant la sortie | test du pilote |
++| Backend sans dépendance interdite (§ 3.1) | graphe Cargo |
++| Aucun emprunt vivant à l'entrée de `progress()` | test et revue |
++| Signatures A′ complètes sous la version Rust du workspace | contrôle de type avant de les stabiliser |
++
++## 8. Points ouverts
++
++Aucune règle de ce document ne les tranche. Les orientations antérieures citées par les notes ne sont pas normatives.
++
++| Id | Point | Dépend de / conditionne |
++|---|---|---|
++| O-1 | État du Backend avant la première réception ; origine d'une couleur de fond | § 5 ; première image |
++| O-2 | Déclencheur de présentation ; cadence ; mode de présentation | §§ 4 et 5 |
++| O-3 | Politique d'arrêt : présenter ou non après `Stopped` ; conduite de présentation sur `Failed` | § 6 ; cycle de vie |
++| O-4 | Ordre de création fenêtre, Backend, première progression ; risque de progression avant l'existence du Backend | O-5 |
++| O-5 | Cycle de vie de la fenêtre et des ressources graphiques : redimensionnement, taille nulle, états de surface, suspension, reprise, perte du périphérique, recréation, ordre de destruction. Texte porteur non désigné (ADR-S05 éventuelle ou cette spécification) | § 3.2 |
++| O-6 | Exécuteur de l'initialisation graphique asynchrone | O-4 |
++| O-7 | Erreurs natives et graphiques : échec de réception ou de présentation, classement, récupération, canal vers le Shell, résultat rendu à `main` | O-3, O-5 |
++| O-8 | Conduite si l'emplacement `Frame` est vide alors qu'une réception est due | § 4 |
++| O-9 | Lecture d'ADR-S01, point 4 (GPU « au sens pilote » dans le Shell) face au Backend séparé. G1 n'est pas en cause | § 3.1 |
++| O-10 | Portée d'ADR-R03, point 1 (« exclusivement ») face aux signaux de contrôle, dont le redimensionnement | O-5 |
++| O-11 | Sémantique d'une `Contribution` : unités, origine, couleur, recouvrement (l'ordre d'émission n'est pas contractuel) | critères d'acceptation visuels |
++| O-12 | Mécanismes d'ownership, signatures, transmission de la cible de présentation | § 3 ; § 7.3 |
++| O-13 | Noms et emplacements des crates ; crate Application | ADR-W01 |
++| O-14 | Type d'événement, capacité de la boîte, accès des déposants à la poignée de dépôt | ADR-S03 |
++| O-15 | Valeurs de q, K, M et des capacités ; provenance de q sans paquet | ADR-S04 |
++| O-16 | Conversion d'une échéance non représentable (addition vérifiée en échec) | adaptateur |
++| O-17 | Raccordement de `run_blocking` : il consomme le `Progressor` et ne restitue pas `Progress` à l'appelant | contrat distinct si nécessaire |

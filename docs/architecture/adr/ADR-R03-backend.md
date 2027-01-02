@@ -5,6 +5,8 @@ Adopté. Date : 31 juillet 2026.
 
 **Addendum adopté le 28 novembre 2026** (proposé le 26 novembre 2026 ; point 3 : réception et présentation). Il ne se prononce ni sur la production de la représentation de frame, ni sur la relation entre ADR-S01 et ADR-R02, ni sur la forme de l'interface de franchissement d'ADR-000, point 3. Le statut « Adopté » n'est pas modifié.
 
+**Addendum proposé le 2 janvier 2027** (point 3 : lecture de la représentation de frame et réception selon l'issue de la progression ; arbitrages du 1er janvier 2027). Le statut « Adopté » n'est pas modifié.
+
 ## Contexte
 ADR-R01 et ADR-R02 ont établi que la représentation de frame est produite entièrement à l'intérieur du modèle ECS, par composition d'une Ressource transitoire, sans jamais nommer de backend, de GPU, ou d'API graphique. Cette ADR traite ce qui se passe une fois la représentation composée : comment elle traverse la frontière vers le backend, et ce qui, de l'autre côté de cette frontière, cesse d'exister.
 
@@ -49,6 +51,39 @@ Contrairement à un système (ADR-003), le backend n'a pas d'interface déclarat
 >
 > Le présent addendum ne traite que le côté Backend de la frontière. Il ne se prononce ni sur la production de la représentation de frame, ni sur la relation entre ADR-S01, point 3, et ADR-R02, point 3, ni sur la forme de l'interface de franchissement (ADR-000, point 3, qui reste ouvert). Il ne fixe ni l'état du Backend avant sa première réception, ni la règle de publication lorsqu'une progression se termine par une erreur ou un arrêt, ni le mécanisme qui déclenche une présentation.
 
+> **Addendum proposé (2 janvier 2027) — lecture, durée de vie et réception.**
+>
+> **Franchissement.** Forme fixée par ADR-000, point 3 (addendum du 2 janvier 2027) : lecture de la Ressource après la progression, remise synchrone par référence. Le Backend met à jour son état retenu et ne conserve aucune référence vers le `World` ni vers la Ressource.
+>
+> **Durée de vie de la représentation de frame.** Elle reste une Ressource transitoire. Par contrat particulier, la représentation de la dernière itération achevée d'une progression reste lisible par l'assemblage après cette progression, jusqu'au retour de sa réception synchrone. Trois notions sont distinctes :
+> - la **résidence** de la valeur dans la Ressource du `World`, qui peut durer au-delà et ne garantit rien ;
+> - la **validité contractuelle** de la lecture externe, bornée ci-dessus ;
+> - la **durée de l'emprunt** en langage d'implémentation, incluse dans la précédente et close avant toute nouvelle itération.
+>
+> Lorsqu'aucune réception n'est due, ce contrat n'ouvre aucune fenêtre de lecture.
+>
+> **Compatibilité avec le régime général.** `02-concepts.md` et `01-runtime-ecs.md`, section 4, définissent la donnée transitoire comme organisant un calcul au sein d'une ou plusieurs phases, avec une durée de vie bornée. La représentation de frame est composée dans ces phases ; la lecture externe n'est ni une phase ni une écriture, suit l'Extraction et reste bornée. La présente règle précise la sortie de cette seule donnée sans modifier cette définition.
+>
+> Ce contrat ne vaut que pour la représentation de frame, donnée produite par l'Extraction pour l'extérieur du modèle (`01-runtime-ecs.md`, section 5). Il ne prolonge la durée de vie d'aucune autre donnée transitoire (`01-runtime-ecs.md`, section 4 ; ADR-005, point 4).
+>
+> **Réception.** L'orchestration qui appelle le Backend décide, sur le compte rendu de progression (ADR-S02, point 6) :
+>
+> | État de la progression | Itérations | Réception |
+> |---|---|---|
+> | en cours (`Running`) | 0 | non |
+> | en cours (`Running`) | > 0 | une fois |
+> | arrêt (`Stopped`) | 0 | non |
+> | arrêt (`Stopped`) | > 0 | une fois |
+> | échec (`Failed`) | quelconque | non |
+>
+> - Le Backend ne connaît pas l'état de progression et ne décide rien à partir de lui.
+> - Sur échec, la non-publication est uniforme et conservatrice. Elle n'affirme pas que la représentation est invalide : une erreur temporelle après des itérations achevées peut laisser une représentation valide. Le Backend conserve son dernier état reçu avec succès.
+> - Sur arrêt avec au moins une itération, la réception ne garantit pas que le nouvel état soit présenté avant la sortie de la boucle ou du processus.
+>
+> **Portée.** Cette règle s'applique au pilote événementiel. Le pilote bloquant actuel ne restitue pas le compte rendu à l'appelant ; son raccordement à une réception n'est pas défini.
+>
+> **Remplacements.** Sont remplacées, sur ces seuls points, les mentions de l'addendum du 28 novembre 2026 qui laissent ouvertes la forme de franchissement, la relation entre ADR-S01 et ADR-R02 et la règle sur arrêt ou erreur. L'état avant la première réception et le déclencheur de présentation restent ouverts.
+
 ### 4. Aucune indépendance de plateforme n'est requise au niveau architectural
 Le choix d'une bibliothèque de rendu concrète (wgpu, une autre API graphique, un backend headless pour les tests, etc.) ne concerne que ce qui se passe après la frontière — donc jamais le modèle ECS. Le remplacement d'un backend par un autre ne modifie ni la représentation de frame, ni sa composition, ni aucun invariant déjà posé en ADR-R01/R02 : c'est une décision d'implémentation entièrement contenue de l'autre côté de la frontière.
 
@@ -72,6 +107,8 @@ Aucune information ne remonte du backend vers l'ECS pendant l'exécution d'une f
 | Optimisations de composition/transmission (batching, atlas, instancing, tri GPU) | Hors périmètre — politiques d'implémentation |
 | Réception (remise d'une nouvelle représentation ; « 0..1 » compte les réceptions ; localisée après la progression complète, hors de toute itération) distincte de la présentation (exécution de l'état retenu) | Clarification de portée (instanciation d'ADR-S01, point 5) — addendum adopté le 28 novembre 2026 |
 | Présentation répétée d'un état déjà reçu, sans nouvelle réception | Possibilité, non obligation ; aucune politique de cadence — addendum adopté le 28 novembre 2026 |
+| Lecture de la représentation par l'assemblage jusqu'à la fin de sa réception ; aucune référence retenue par le Backend | Contrat particulier de cette seule donnée — addendum proposé le 2 janvier 2027 |
+| Réception une fois si `Running` ou `Stopped` avec au moins une itération ; aucune sans itération ni sur `Failed` | Règle d'orchestration — addendum proposé le 2 janvier 2027 |
 
 ## Bilan de la trilogie Renderer
 Avec ADR-R01 à ADR-R03, le Renderer est architecturalement clos :

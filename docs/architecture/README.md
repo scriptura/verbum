@@ -38,6 +38,7 @@ Cette table rend visible que le corpus n'a pas été écrit d'un bloc : il a ét
 7. `adr/ADR-A01`, `ADR-SV01`, `ADR-N01`, `ADR-AU01`, `ADR-Sc01` — domaines périphériques (Assets, Sauvegarde, Réseau, Audio, Scripts), lisibles dans n'importe quel ordre entre eux, tous postérieurs au noyau et au Shell.
 8. `adr/ADR-000` — langage d'implémentation et vérification statique des invariants. Numérotée 000 parce qu'elle précède logiquement le corpus, mais rédigée après lui : elle s'appuie sur les ADR précédentes, d'où sa place en fin de parcours.
 9. `adr/ADR-W01` — répartition des responsabilités entre Engine, Extensions et Games (niveaux de composition du workspace, direction des dépendances). Postérieure à ADR-000, dont elle instancie le graphe de dépendances des crates.
+10. `specifications/native-platform.md` — contrats de la Plateforme native (adaptateur, Backend graphique, assemblage, progression). Proposée, soumise à validation.
 
 ## Concepts fondamentaux
 Résumés ici ; définition complète dans `02-concepts.md`.
