@@ -56,14 +56,14 @@ Le moyen par lequel le Backend obtient une cible de présentation sans dépendre
 
 ### 3.2 A′ — assemblage **[Arb]**
 
-| Élément | Construit par | Possédé ensuite par |
+| Élément | Construit par | Détention, cycle de vie ou prise en charge ensuite |
 |---|---|---|
 | Systèmes, Scheduler, `World` | Application | accessibles à la fermeture d'infrastructure ; `World` aussi à l'opération de remise |
 | Fermeture d'infrastructure (itération) | Application | le `Progressor` |
 | Opération de remise | Application | l'adaptateur |
 | Valeurs de politique temporelle (q, K, M) | Application (provenance de q : ADR-S04, point 2) | le `Progressor`, via la politique |
 | Horloge, demande d'arrêt, boîte de réception, `Progressor` | adaptateur | l'adaptateur (`Progressor` : ADR-S02, point 10) |
-| Fenêtre (création, cycle de vie) | adaptateur | responsabilité de l'adaptateur |
+| Fenêtre | adaptateur | cycle de vie : l'adaptateur ; détention : O-12 |
 | Backend | adaptateur | l'adaptateur |
 | Ressources graphiques et état retenu | Backend | Backend |
 
@@ -77,7 +77,7 @@ Le moyen par lequel le Backend obtient une cible de présentation sans dépendre
 
 La responsabilité de l'adaptateur n'impose ni propriété exclusive ni propriété partagée au sens du langage.
 
-*Provenance.* La note du 25 novembre attribue à l'adaptateur la construction et la possession de la fenêtre (§ 3.11). L'investigation révisée le 1er décembre (`notes/native-platform-investigation.md`, D3 et § 5.6) la tient pour ouverte et demande une confirmation. La confirmation ultérieure d'A′ selon l'arbitrage du 25 novembre est retenue ici comme réponse ; la validation de cette spécification la porte normativement.
+*Provenance.* L'arbitrage A′ du 25 novembre confiait déjà à l'adaptateur la construction de la fenêtre et son cycle de vie (`notes/native-platform-architecture-investigation.md`, § 3.11). L'investigation du 1er décembre (`notes/native-platform-investigation.md`, D3 et § 5.6) avait conservé ce point ouvert, sans révoquer l'arbitrage. La présente spécification retient explicitement l'arbitrage antérieur.
 
 - Le Shell reste le point logique unique de composition de la Plateforme. Le code d'assemblage résidant dans l'Application n'en crée pas un second **[ADR]** (ADR-S01, point 7 ; ADR-S02, addendum).
 - La fermeture d'infrastructure et l'opération de remise accèdent au même `World`. Le mécanisme de partage appartient à l'assemblage et n'entre ni dans l'API du Shell, ni dans celle du Scheduler, ni dans le noyau **[Arb]**.
@@ -129,7 +129,7 @@ L'ordre entre la demande de présentation (§ 5) et la programmation de l'attent
 
 Modèle de coût structurel, déduit des types et des contrats ; aucune mesure.
 
-- La remise passe une référence : aucune copie de `Frame<CAP>` (environ `20 × CAP + 8` octets) n'est requise pour franchir la frontière **[Csq]**.
+- La remise passe une référence : aucune copie de `Frame<CAP>` (`20 × CAP` octets pour le tableau des contributions, plus le champ `usize` de longueur et l'éventuel remplissage, qui dépendent de la cible et du layout Rust) n'est requise pour franchir la frontière **[Csq]**.
 - Au plus une réception, donc au plus une conversion vers l'état retenu, par progression **[ADR]**.
 - Le code Verbum de la remise, de la réception et de la présentation appartient au chemin chaud (*hot path* : code répété à chaque frame) : aucune allocation, par contrat et revue (ADR-000, points 1 et 3) **[Csq]**. La capacité de l'état retenu est fixée avant la boucle et suffit à toute `Frame<CAP>` valide.
 - Le périmètre des allocations internes de l'API graphique est **[Ouvert]**.

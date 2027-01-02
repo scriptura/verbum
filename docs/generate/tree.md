@@ -1,6 +1,6 @@
 # Structure du Projet
 
-**Généré le:** 2026-11-29 00:47:38
+**Généré le:** 2027-01-02 10:27:15
 
 ## Racine du Workspace
 
@@ -169,10 +169,12 @@
 │   └── tree.sh
 ├── Cargo.lock
 ├── Cargo.toml
+├── LICENSE-APACHE
+├── LICENSE-MIT
 ├── README.md
 └── rust-toolchain.toml
 
-37 directories, 129 files
+37 directories, 131 files
 ```
 
 ## Documentation du projet
@@ -205,6 +207,8 @@
 │   │   ├── 00-principes.md
 │   │   ├── 01-runtime-ecs.md
 │   │   └── 02-concepts.md
+│   ├── specifications
+│   │   └── native-platform.md
 │   ├── README.md
 │   └── ROADMAP.md
 ├── generate
@@ -247,6 +251,7 @@
 │   └── 07-verbum-demo-0.md
 ├── notes
 │   ├── adr-w01-workspace-report.md
+│   ├── frame-arbitration-file.md
 │   ├── native-platform-architecture-investigation.md
 │   ├── native-platform-investigation.md
 │   ├── page-axes-shell-boucle-presentation.md
@@ -259,6 +264,6 @@
     ├── when-context-leaves-the-conversation-to-enter-the-corpus.md
     └── why-the-name-verbum.md
 
-9 directories, 71 files
+10 directories, 73 files
 ```
 
