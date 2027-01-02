@@ -147,7 +147,27 @@ Modèle de coût structurel, déduit des types et des contrats ; aucune mesure.
 | Réception due sur `Stopped` avant la sortie | test du pilote |
 | Backend sans dépendance interdite (§ 3.1) | graphe Cargo |
 | Aucun emprunt vivant à l'entrée de `progress()` | test et revue |
-| Signatures A′ complètes sous la version Rust du workspace | contrôle de type avant de les stabiliser |
+| Faisabilité d'un assemblage A′ générique sous Rust 1.100.1 | prototype externe utilisant les vraies crates ; preuve non normative ci-dessous |
+
+**Démonstration de faisabilité A′ — 2 janvier 2027 (constat non normatif).**
+
+Un prototype temporaire, hors du workspace et non intégré au dépôt, a été compilé et exécuté avec les quatre crates réelles par dépendances de chemin : `verbum-ecs`, `verbum-schedule`, `verbum-render` et `verbum-shell`. L'exécution a utilisé `rustc 1.100.1` et `cargo 1.100.1`. Le résultat a ensuite été reproduit localement avec `cargo +1.100.1 test`.
+
+Le prototype établit les trois points suivants :
+
+- **Assemblage générique.** `NativeAdapter<Ev, E, C, S, I, P, B>` possède le `Progressor`, l'opération de remise `P` et le Backend. L'adaptateur construit l'`Inbox`, le signal d'arrêt et le Backend de test ; le dispatch est statique.
+- **Franchissement F2.** L'Application fournit `I` et `P`. `I` publie les événements et exécute le Scheduler. `P` accède au même `World`, lit la Resource `Frame` après le retour de `progress()` et la remet synchroniquement par référence au Backend. L'adaptateur ne nomme ni `World` ni `Frame`.
+- **Politique Q4 et durée des emprunts.** Dix tests d'intégration et deux tests de documentation passent. Les cas couvrent les cinq lignes de Q4, les échecs d'infrastructure et de temps après des itérations achevées, la conservation de l'état précédemment reçu, ainsi que 1 000 cycles successifs sans emprunt du `World` survivant à `step()`. Un test négatif confirme qu'un emprunt maintenu à travers une progression provoque bien un conflit.
+
+Cette preuve ne ferme pas les points suivants :
+
+- Le prototype est une seule crate Cargo : il vérifie la séparation des dépendances au niveau des modules, mais ne démontre pas une séparation G1 imposée par des unités de compilation distinctes.
+- Le Backend de test est construit via `B: Default`. Cela prouve la composition générique, pas le constructeur d'un Backend graphique nécessitant une fenêtre, une surface ou une initialisation asynchrone.
+- Le type concret de `P` est spécialisé pour `HeadlessBackend<CAP>` dans le code d'assemblage. Ce choix est compatible avec la construction de `P` par l'Application, mais la composition de production entre cette opération et le Backend construit par l'adaptateur reste à préciser dans O-12.
+- Les tests injectent une horloge via `with_clock`. Le constructeur `new()` utilisant `MonotonicClock` est vérifié par le typage, mais n'a pas été exécuté.
+- Le prototype ne couvre ni fenêtre, ni `winit`, ni `wgpu`, ni présentation graphique réelle ; il ne constitue pas une mesure globale d'absence d'allocation et ne démontre aucune propriété multithread.
+
+Cette démonstration valide la faisabilité de l'assemblage A′ et des contrats de remise exercés. Elle n'adopte pas la présente spécification, ne stabilise aucune signature et ne vaut pas preuve de l'intégration native complète.
 
 ## 8. Points ouverts
 
@@ -166,7 +186,7 @@ Aucune règle de ce document ne les tranche. Les orientations antérieures cité
 | O-9 | Lecture d'ADR-S01, point 4 (GPU « au sens pilote » dans le Shell) face au Backend séparé. G1 n'est pas en cause | § 3.1 |
 | O-10 | Portée d'ADR-R03, point 1 (« exclusivement ») face aux signaux de contrôle, dont le redimensionnement | O-5 |
 | O-11 | Sémantique d'une `Contribution` : unités, origine, couleur, recouvrement (l'ordre d'émission n'est pas contractuel) | critères d'acceptation visuels |
-| O-12 | Mécanismes d'ownership, signatures, transmission de la cible de présentation | § 3 ; § 7.3 |
+| O-12 | Mécanismes d'ownership, signatures, transmission de la cible de présentation ; articulation de l'opération de remise construite par l'Application avec le Backend construit par l'adaptateur | § 3 ; § 7.3 |
 | O-13 | Noms et emplacements des crates ; crate Application | ADR-W01 |
 | O-14 | Type d'événement, capacité de la boîte, accès des déposants à la poignée de dépôt | ADR-S03 |
 | O-15 | Valeurs de q, K, M et des capacités ; provenance de q sans paquet | ADR-S04 |
